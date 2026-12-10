@@ -1,0 +1,12 @@
+# papercraft 原仓库副本：仅本地参考，不入库（运行时已在 lib/）
+_ref_papercraft/
+
+# 临时验证产物
+_shots/
+_verify.mjs
+_verify.log
+_steps.json
+
+# 系统与编辑器
+.DS_Store
+node_modules/

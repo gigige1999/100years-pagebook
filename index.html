@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>百年孤独 · 立体书（纸艺版）</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink: #3b2416; --cream: #f4ead4; --gold: #d8a545; --cloth: #234540; --shadow: rgba(20, 10, 4, .55); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c110b; color: var(--cream);
+    font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif; }
+  #stage { position: fixed; inset: 0; }
+  #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #stage canvas:active { cursor: grabbing; }
+  #ui { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  #ui button { pointer-events: auto; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+
+  /* 载入 */
+  #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: radial-gradient(120% 90% at 50% 40%, #2c1b12 0%, #170d08 70%); transition: opacity .9s ease, visibility .9s; }
+  #loading.gone { opacity: 0; visibility: hidden; }
+  #loading .lt { font-size: 44px; letter-spacing: .5em; margin-right: -.5em; color: var(--gold); }
+  #loading .ls { font: italic 14px/1.4 Baskerville, "Hoefler Text", Georgia, serif; letter-spacing: .28em; opacity: .7; }
+  #loading .bar { width: 240px; height: 1px; background: rgba(216, 165, 69, .25); }
+  #loading .bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .25s ease; }
+  #loading .lm { font-size: 13px; letter-spacing: .2em; opacity: .65; min-height: 1.4em; }
+  #loading.error .lm { color: #e8907a; opacity: 1; letter-spacing: .05em; max-width: 70vw; text-align: center; }
+
+  /* 章节 */
+  #chapter { position: absolute; left: 34px; top: 28px; opacity: 0; transform: translateY(-6px); transition: opacity .6s ease, transform .6s ease;
+    text-shadow: 0 1px 6px var(--shadow); }
+  #chapter.on { opacity: 1; transform: none; }
+  #chapter b { display: block; font-size: 19px; font-weight: 600; letter-spacing: .26em; color: var(--gold); }
+  #chapter span { display: block; margin-top: 6px; font-size: 13px; letter-spacing: .18em; opacity: .78; }
+
+  /* 任务卡（每章的小机关） */
+  #task { position: absolute; left: 34px; top: 96px; width: min(268px, 70vw); padding: 13px 16px 14px; pointer-events: auto;
+    background: linear-gradient(180deg, rgba(244, 234, 212, .95), rgba(232, 219, 190, .95)); color: var(--ink);
+    border: 1px solid rgba(59, 36, 22, .35); box-shadow: 0 8px 24px rgba(10, 5, 2, .4), inset 0 0 0 3px rgba(244, 234, 212, .9), inset 0 0 0 4px rgba(59, 36, 22, .25);
+    opacity: 0; transform: translateY(-6px); transition: opacity .5s ease, transform .5s ease; visibility: hidden; }
+  #task.on { opacity: 1; transform: none; visibility: visible; }
+  #task h4 { margin: 0 0 6px; font-size: 15px; letter-spacing: .2em; color: #7a3b22; }
+  #task.done h4 { color: #4f6236; }
+  #task p { margin: 0; font-size: 13px; line-height: 1.75; letter-spacing: .03em; text-align: justify; }
+  #taskdots { display: flex; gap: 6px; margin-top: 10px; }
+  #taskdots i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(59, 36, 22, .5); box-sizing: border-box; }
+  #taskdots i.on { background: #9b3c2b; border-color: #9b3c2b; }
+  #taskdots i.new { animation: dotpop .55s cubic-bezier(.2, 1.9, .4, 1); }
+  @keyframes dotpop { from { transform: scale(2.6); background: #d8a545; border-color: #d8a545; } to { transform: scale(1); } }
+  #taskline { margin-top: 8px !important; font-size: 13px; color: #7a3b22; letter-spacing: .06em; text-align: left !important; }
+  #taskline:empty { display: none; }
+  #taskreset { position: absolute; right: 6px; top: 4px; width: 26px; height: 26px; font-size: 16px; line-height: 1; color: rgba(59, 36, 22, .5) !important; }
+  #taskreset:hover { color: var(--ink) !important; }
+  /* 完成印章：盖章落下（放在标题行右侧，不压正文） */
+  #taskstamp { position: absolute; right: 34px; top: 8px; padding: 2px 7px 3px 10px; font-size: 12px; font-weight: 700; letter-spacing: .3em; color: #9b3c2b;
+    border: 2px solid #9b3c2b; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(155, 60, 43, .35); opacity: 0; transform: rotate(-8deg); pointer-events: none; }
+  #task.done #taskstamp { opacity: .84; animation: stamp .5s cubic-bezier(.2, 1.7, .4, 1) both; }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(2.3); } to { opacity: .84; transform: rotate(-8deg) scale(1); } }
+  /* 点错：任务卡抖一下 */
+  #task.shake { animation: taskshake .34s ease; }
+  @keyframes taskshake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 88% { transform: translateX(1px); } }
+
+  /* 图注 */
+  #caption { position: absolute; left: 34px; bottom: 62px; width: min(340px, 78vw); padding: 18px 22px 20px; pointer-events: auto;
+    background: linear-gradient(180deg, rgba(244, 234, 212, .97), rgba(232, 219, 190, .97)); color: var(--ink);
+    border: 1px solid rgba(59, 36, 22, .35); box-shadow: 0 10px 30px rgba(10, 5, 2, .45), inset 0 0 0 4px rgba(244, 234, 212, .9), inset 0 0 0 5px rgba(59, 36, 22, .28);
+    opacity: 0; transform: translateY(10px); transition: opacity .45s ease, transform .45s ease; visibility: hidden; }
+  #caption.on { opacity: 1; transform: none; visibility: visible; }
+  #caption h3 { margin: 0 0 8px; font-size: 17px; letter-spacing: .16em; }
+  #caption h3::after { content: ""; display: block; width: 34px; height: 1px; margin-top: 9px; background: rgba(59, 36, 22, .5); }
+  #caption p { margin: 0; font-size: 14px; line-height: 1.85; letter-spacing: .04em; text-align: justify; }
+  #capclose { position: absolute; right: 8px; top: 4px; width: 28px; height: 28px; font-size: 20px; line-height: 1; color: rgba(59, 36, 22, .55) !important; }
+  #capclose:hover { color: var(--ink) !important; }
+
+  /* 提示与导航 */
+  #hint { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .16em;
+    color: rgba(244, 234, 212, .82); text-shadow: 0 1px 5px var(--shadow); opacity: 0; transition: opacity .6s ease; }
+  #hint.on { opacity: 1; }
+  #nav { position: absolute; right: 30px; bottom: 22px; display: flex; gap: 10px; }
+  #nav button, #sound { width: 38px; height: 38px; border: 1px solid rgba(216, 165, 69, .45) !important; border-radius: 50%;
+    font-size: 20px; line-height: 1; color: rgba(244, 234, 212, .85) !important; background: rgba(28, 17, 11, .45) !important; transition: opacity .3s, border-color .3s, background .3s; }
+  #nav button:hover, #sound:hover { border-color: var(--gold) !important; background: rgba(60, 38, 22, .6) !important; }
+  #nav button:disabled { opacity: .28; cursor: default; }
+  #sound { position: absolute; right: 30px; top: 24px; font-size: 16px; }
+  #sound.off { opacity: .4; text-decoration: line-through; }
+  @media (max-width: 720px) {
+    #chapter { left: 18px; top: 18px; } #caption { left: 14px; bottom: 74px; } #task { left: 14px; top: 78px; }
+    #hint { font-size: 11px; letter-spacing: .08em; bottom: 68px; } #nav { right: 14px; bottom: 16px; } #sound { right: 14px; top: 14px; }
+  }
+</style>
+<!-- three.js 已本地化到 vendor/；papercraft/ 指向 lib/ -->
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "papercraft/": "./lib/" } }</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui">
+  <div id="loading">
+    <div class="lt">百年孤独</div>
+    <div class="ls">CIEN AÑOS DE SOLEDAD · 立体书 · 纸艺版</div>
+    <div class="bar"><i id="loadbar"></i></div>
+    <div class="lm" id="loadmsg">正在裁纸……</div>
+  </div>
+  <div id="chapter"><b id="chtitle"></b><span id="chsub"></span></div>
+  <div id="task"><button id="taskreset" aria-label="重来">↺</button><h4 id="tasktitle"></h4><p id="taskbrief"></p><div id="taskdots"></div><p id="taskline"></p><div id="taskstamp">完成</div></div>
+  <div id="caption"><button id="capclose" aria-label="关闭">×</button><h3 id="captitle"></h3><p id="captext"></p></div>
+  <div id="hint"></div>
+  <div id="nav"><button id="prev" aria-label="上一页">‹</button><button id="next" aria-label="下一页">›</button></div>
+  <button id="sound" aria-label="声音开关">♪</button>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
