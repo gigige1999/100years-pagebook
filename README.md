@@ -4,6 +4,12 @@
 
 所有画面都由代码生成（纸件 + 印刷），不使用位图素材。纸艺美术参考 [xikhar/papercraft](https://github.com/xikhar/papercraft)，其运行时库已放在 `lib/`，three.js r187 在 `vendor/`（两者都已入库，克隆下来即可运行）。原仓库副本 `_ref_papercraft/` 仅供本地参考，不纳入版本库。
 
+## 在线玩
+
+<https://gigige1999.github.io/100years-pagebook/>
+
+（GitHub Pages，`main` 分支根目录直出。这个网页版**免费公开**，与星匣平台上的买断版是两条独立的分发线。）
+
 ## 运行
 
 必须用 http 服务打开（ES modules + importmap，`file://` 不行）：
