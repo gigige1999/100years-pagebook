@@ -23,7 +23,9 @@ export const DIM = {
   arc: 0.22,               // 翻页时铰接点抬起的弧高
   paste: 0.04,             // 裱在书板内侧的环衬纸厚
   inlay: 0.1,              // 封面书名签 / 徽章嵌进书板的深度
-  ppu: { cover: 60, ground: 58, text: 44, plate: 36, cloth: 36, blotter: 26, spine: 40 },
+  // 每世界单位的印刷像素。这张表直接决定 Canvas2D 的合成面积（代价随面积平方涨）：
+  // 正文页（text）保持清晰，其余按「看不见差别」的下限收了一档。
+  ppu: { cover: 54, ground: 48, text: 44, plate: 32, cloth: 32, blotter: 22, spine: 34 },
 };
 
 export const LEAVES = 10;        // 0 = 封面板，1..8 = 章节页，9 = 封底板
@@ -265,11 +267,14 @@ export class Book {
   /** 机关页的搭建器：(leafIndex) => Promise<hook>。翻页 / 跳转时按需搭建。 */
   setHookBuilder(fn) { this.hookBuilder = fn; }
 
-  /** 确保这些 leaf 已经印好、它们的机关页已经搭好。异步：搭建过程会让出主线程，界面不会卡住。 */
+  /**
+   * 确保这些 leaf 已经印好、它们的机关页已经搭好（正好搭到 top，不多铺一页——多铺的那一页
+   * 是每次翻页凭空多出来的一个立体件，代价最大）。异步：搭建过程会让出主线程，界面不会卡住。
+   */
   async ensure(...ks) {
     const top = Math.max(0, ...ks);
-    for (let k = 0; k <= Math.min(LEAVES - 1, top + 1); k++) if (!this.built.has(k)) await this.buildLeaf(k);
-    for (let k = 1; k <= Math.min(LEAVES - 2, top + 1); k++) if (!this.hooks[k] && this.hookBuilder) this.attach(k, await this.hookBuilder(k));
+    for (let k = 0; k <= Math.min(LEAVES - 1, top); k++) if (!this.built.has(k)) await this.buildLeaf(k);
+    for (let k = 1; k <= Math.min(LEAVES - 2, top); k++) if (!this.hooks[k] && this.hookBuilder) this.attach(k, await this.hookBuilder(k));
   }
 
   /** 把立体件控制器挂到某张 leaf 上（它的正面就是机关页）。 */

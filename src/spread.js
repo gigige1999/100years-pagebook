@@ -35,7 +35,7 @@ function makeButterfly({ paper }, { s = 1.05, stalk = 4.3 } = {}) {
     g.bezierCurveTo(sd * 1.05 * s * k, -0.38 * s * k, sd * 0.45 * s * k, -0.8 * s * k, 0, -0.16 * s * k);
     g.closePath(); g.fill();
   };
-  const cardOpts = { paper, thickness: 0.05, contact: null, pxPerUnit: 60 };
+  const cardOpts = { paper, thickness: 0.05, contact: null, pxPerUnit: 52 };
   const stem = makeCard([[-0.06, 0], [0.06, 0], [0.06, stalk], [-0.06, stalk]], {
     ...cardOpts, edgeWidth: 0.02, folds: ['bottom', 'top'], back: 'mirror', seed: 70,
     paint: (P) => { P.fill('#6f5a3c'); P.felt(0.4); },

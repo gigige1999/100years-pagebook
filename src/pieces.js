@@ -8,7 +8,7 @@ import { C, txt, crest, fillBelow, ellipsePts } from './prints.js';
 const { rng, shape, roughen, shade, rgba, fillLeaf, fillLimb, limbPoint, drawnPiece, bbox } = P2;
 
 export function makeBuilders({ paper }) {
-  const CARD = { paper, thickness: 0.08, edgeWidth: 0.07, pxPerUnit: 60 };
+  const CARD = { paper, thickness: 0.08, edgeWidth: 0.07, pxPerUnit: 52 };
   const card = (pts, paint, o = {}) => makeCard(pts, { ...CARD, ...o, paint });
   const fpOf = (pts, scale = 1) => { const b = bbox(pts); return { x0: b.x0 * scale, x1: b.x1 * scale, depth: b.y1 * scale }; };
 
@@ -147,7 +147,7 @@ export function makeBuilders({ paper }) {
   };
   function house({ w = 5.6, d = 3.4, wallH = 3.0, roofH = 1.7, over = 0.25, seed = 11, col = C.adobe, thatch = C.thatch } = {}) {
     const node = boxFold({
-      w, d, wallH, roofH, overhang: over, paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 60 },
+      w, d, wallH, roofH, overhang: over, paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 52 },
       paints: { front: paintAdobe({ w, h: wallH }), gable: paintGable(wallH, roofH, d), roof: paintThatch({ w, over, d, roofH, col: thatch }) },
     });
     node.userData.parts.front.userData.setGlow?.(0.35);
@@ -186,7 +186,7 @@ export function makeBuilders({ paper }) {
   function tent({ w = 4.2, d = 3.4, h = 2.3, roofH = 2.5, seed = 21 } = {}) {
     const fp = [[-w / 2, 0], [w / 2, 0], [w / 2, -d], [-w / 2, -d]];
     const node = prismFold(fp, {
-      h, roof: 'pyramid', roofH, paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 60 },
+      h, roof: 'pyramid', roofH, paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 52 },
       paints: {
         wall: [paintTentWall(true, w, h), paintTentWall(false, d, h), paintTentWall(false, w, h), paintTentWall(false, d, h)],
         roof: [paintTentRoof(C.violet), paintTentRoof(C.ochre), paintTentRoof(C.violet), paintTentRoof(C.ochre)],
@@ -247,11 +247,11 @@ export function makeBuilders({ paper }) {
   };
   function crate({ s = 2.8, h = 1.05, i = 1.45, ih = 1.5, seed = 31 } = {}) {
     const node = prismFold([[-s / 2, 0], [s / 2, 0], [s / 2, -s], [-s / 2, -s]], {
-      h, roof: 'flat', paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 60 },
+      h, roof: 'flat', paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 52 },
       paints: { wall: [paintCrate(s, h, true), paintCrate(s, h), paintCrate(s, h), paintCrate(s, h)], roof: paintCrateLid(s) },
     });
     const iceNode = prismFold([[-i / 2, 0], [i / 2, 0], [i / 2, -i], [-i / 2, -i]], {
-      h: ih, roof: 'flat', paper, thickness: 0.07, edgeWidth: 0.06, seed: seed + 5, print: { pxPerUnit: 60 },
+      h: ih, roof: 'flat', paper, thickness: 0.07, edgeWidth: 0.06, seed: seed + 5, print: { pxPerUnit: 52 },
       paints: { wall: [paintIce(i, ih), paintIce(i, ih), paintIce(i, ih), paintIce(i, ih)], roof: paintIceTop(i) },
     });
     iceNode.traverse((o) => { if (o.isMesh && o.material[0] && o.material[0].emissiveMap) o.material[0].emissiveIntensity = 0.28; });
@@ -899,7 +899,7 @@ export function makeBuilders({ paper }) {
   }
 
   // ---- 棱柱折的小物件：婴儿布包 / 洗澡盆 / 桌案 / 钢琴 / 火车头 / 车厢 ----
-  const prism = (fp, h, wall, roof, seed) => prismFold(fp, { h, roof: 'flat', paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 60 }, paints: { wall, roof } });
+  const prism = (fp, h, wall, roof, seed) => prismFold(fp, { h, roof: 'flat', paper, thickness: 0.08, edgeWidth: 0.07, seed, print: { pxPerUnit: 52 }, paints: { wall, roof } });
   const flatRoof = (col) => (P) => { P.fill(col); P.felt(0.6); P.innerShade(C.ink, { alpha: 0.25, blurPx: 8 }); };
 
   function baby({ s = 1.5, h = 0.75, seed = 211 } = {}) {

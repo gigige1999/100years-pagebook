@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { paperTextures, paperLights, enableSoftShadows, PaperPost, PAPER_LIGHT } from 'papercraft/paperkit-3d.js';
 import { PaperSound } from 'papercraft/paper-sound.js';
 import { FeltPianoPlayer } from 'papercraft/paper-music.js';
-import { Book, DIM, LAST_SPREAD } from './book.js';
+import { Book, DIM, LEAVES, LAST_SPREAD } from './book.js';
 import { buildSpread } from './spread.js';
 import { createUI } from './ui.js';
 import { initPlatform, loadProgress, saveProgress, log } from './platform.js';
@@ -194,12 +194,23 @@ function refreshTask() {
 }
 
 let paging = false;   // 正在为翻页补搭机关页（搭建期间不让第二次翻页插进来）
+let stitchTimer = 0;
+/**
+ * 翻页前把目标页印好、机关搭好。要现搭时给玩家一个「正在装订」的提示——
+ * 让他知道是在等装订，而不是界面卡死了；装订很快时提示不会闪出来。
+ */
+async function ensurePages(...ks) {
+  clearTimeout(stitchTimer);
+  stitchTimer = setTimeout(() => ui.hint(HINTS.stitch), 140);
+  try { await book.ensure(...ks); }
+  finally { clearTimeout(stitchTimer); }
+}
 async function goNext() {
   if (!book || book.busy || paging) return;
   if (book.spread >= LAST_SPREAD) { await closeBook(); return; }
   if (app.mode === 'scene') leaveScene(true);
   paging = true;
-  try { await book.ensure(book.spread + 1, book.spread + 2); } finally { paging = false; }
+  try { await ensurePages(book.spread + 2); } finally { paging = false; }
   book.next();
   if (book.spread === 0) { app.mode = 'spread'; setView(VIEWS.spread(0)); }
   ui.hint('');
@@ -210,7 +221,7 @@ async function closeBook() {
   if (!book || book.busy || paging || book.spread < 0) return;
   if (app.mode === 'scene') leaveScene(true);
   paging = true;
-  try { await book.ensure(0); } finally { paging = false; }
+  try { await ensurePages(0); } finally { paging = false; }
   if (!book.close()) return;
   app.mode = 'cover'; app.focus = null;
   ui.caption(null);
@@ -223,7 +234,7 @@ async function goPrev() {
   if (!book || book.busy || paging || book.spread <= -1) return;
   if (app.mode === 'scene') leaveScene(true);
   paging = true;
-  try { await book.ensure(book.spread, book.spread - 1); } finally { paging = false; }
+  try { await ensurePages(book.spread); } finally { paging = false; }
   book.prev();
   if (book.spread === -1) { app.mode = 'cover'; setView(VIEWS.cover()); }
   ui.hint('');
@@ -298,12 +309,13 @@ function click(e) {
 // ---- 输入 --------------------------------------------------------------------------------------------------------
 const ptr = { down: false, x: 0, y: 0, moved: 0 };
 canvas.addEventListener('pointerdown', (e) => {
-  unlockAudio();
+  unlockAudio(); markInput();
   ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0;
   canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!ptr.down) return;
+  markInput();
   const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
   ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved += Math.abs(dx) + Math.abs(dy);
   rig.u.yaw = clamp(rig.u.yaw - dx * 0.16, -42, 42);
@@ -311,10 +323,10 @@ canvas.addEventListener('pointermove', (e) => {
 });
 canvas.addEventListener('pointerup', (e) => { ptr.down = false; if (ptr.moved < 6) click(e); });
 canvas.addEventListener('pointercancel', () => { ptr.down = false; });
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); rig.u.zoom = clamp(rig.u.zoom * Math.exp(e.deltaY * 0.0012), 0.4, 1.25); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); markInput(); rig.u.zoom = clamp(rig.u.zoom * Math.exp(e.deltaY * 0.0012), 0.4, 1.25); }, { passive: false });
 window.addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
-  unlockAudio();
+  unlockAudio(); markInput();
   if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goNext(); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPrev(); }
   else if (e.key === 'Escape') { if (app.mode === 'scene') leaveScene(); else ui.caption(null); }
@@ -340,6 +352,49 @@ function resize() {
   if (rig.view) setView(rig.view);
 }
 window.addEventListener('resize', resize);
+
+// ---- 预装订（空闲时铺后面的页） -------------------------------------------------------------------------------------
+/** 让出一帧：优先用浏览器空闲时段，没有 requestIdleCallback 就等一小会儿。 */
+const idleSlot = () => new Promise((r) => {
+  if (window.requestIdleCallback) window.requestIdleCallback(() => r(), { timeout: 400 });
+  else setTimeout(r, 32);
+});
+
+let prefetching = false;
+let prefetchTimer = 0;
+let lastInputAt = performance.now();
+/** 玩家还在动（拖动 / 滚轮 / 按键 / 翻页）就别在后台折纸，免得把他正在看的画面抖掉。 */
+const markInput = () => { lastInputAt = performance.now(); };
+/**
+ * 把 leaf 铺到 upto 为止，铺好就停。每次铺一页就让出主线程——玩家在看图注的时候顺手折下一页，
+ * 而不是一打开就把整本书压在帧上。玩家开始翻页 / 切后台时立刻让路。
+ */
+async function prefetch(b, upto) {
+  if (prefetching || Q.get('rest') === '0' || !b) return;
+  prefetching = true;
+  try {
+    const last = Math.min(LEAVES - 1, upto);
+    for (let k = 2; k <= last; k++) {
+      if (!(await quiet(b))) return;
+      if (!b.built.has(k)) await b.buildLeaf(k, paint);
+      if (k <= LEAVES - 2 && !b.hooks[k] && b.hookBuilder) {
+        if (!(await quiet(b))) return;
+        b.attach(k, await b.hookBuilder(k));
+      }
+    }
+  } finally {
+    prefetching = false;
+  }
+}
+
+/** 等玩家安静下来（没在翻页、没拖动、没按键，且标签页在前台）再继续折纸。 */
+async function quiet(b) {
+  while (performance.now() - lastInputAt < 1800 || b.busy || document.hidden) {
+    if (Q.get('rest') === '0') return false;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return true;
+}
 
 // ---- 搭建 --------------------------------------------------------------------------------------------------------
 async function build() {
@@ -367,23 +422,26 @@ async function build() {
   book0.attach(1, await makeHook(1));
   mark('pieces');
 
+  // 载入阶段就多铺两张，前两次翻页不必现搭（这几秒玩家本来就在看进度条）
+  ui.progress(0.62, '正在折第二章的纸件……');
+  await book0.buildLeaf(2, paint);
+  book0.attach(2, await makeHook(2));
+  mark('chapter2');
+
   book0.layout();
   book0.onTurn = (L, dir) => sfx.flap({ key: `turn${L.index}`, size: L.board ? 0.95 : 0.62, up: dir > 0, pan: dir > 0 ? 0.15 : -0.15, distance: 0 });
-  book0.onSettled = () => updateChrome();
+  book0.onSettled = () => {
+    updateChrome();
+    // 落定 0.9s 后再铺下一页：刚翻过来的那一下不抢帧，玩家开始读的时候才在后面折
+    clearTimeout(prefetchTimer);
+    prefetchTimer = setTimeout(() => prefetch(book0, book0.spread + 2), 900);
+  };
   book = book0;
   ready = true;
   ui.progress(1, '好了');
 
-  // 第二章之后的页面在空闲时逐页印好、折好（翻到之前一定已经折完；没折完就当场折）
-  const idle = () => new Promise((r) => { const t = () => (book0.busy ? setTimeout(t, 250) : setTimeout(r, 40)); t(); });
-  if (Q.get('rest') !== '0') (async () => {
-    for (let k = 2; k <= 9; k++) {
-      await idle();
-      await book0.buildLeaf(k, paint);
-      if (k <= 8 && !book0.hooks[k]) { await idle(); book0.attach(k, await makeHook(k)); }
-    }
-    mark('rest');
-  })();
+  // 预装订：只在浏览器空闲时、一页一页往后铺，而且只铺到「再翻两三页」为止。
+  // 之前是一上来自后台把整本书（leaf 2..9）折完，打开后的三四秒帧率被压到 20fps、单帧卡 300ms。
 }
 
 // ---- 主循环 ------------------------------------------------------------------------------------------------------
@@ -479,7 +537,7 @@ async function main() {
   updateChrome();
   ui.ready();
   document.title = '百年孤独 · 立体书（就绪）';
-  window.__book = { book, app, rig, VIEWS, setView, focusPiece, leaveScene, goNext, goPrev, get hook() { return hookOf(); }, get game() { return gameOf(); }, get pageTop() { return pageTop(); } };
+  window.__book = { book, app, rig, VIEWS, setView, focusPiece, leaveScene, goNext, goPrev, renderer, post, lights, QUALITY, get hook() { return hookOf(); }, get game() { return gameOf(); }, get pageTop() { return pageTop(); } };
   if (Q.has('dbg')) {
     const bb = (o) => { const b = new THREE.Box3().setFromObject(o); return [b.min.toArray().map((v) => +v.toFixed(2)), b.max.toArray().map((v) => +v.toFixed(2))]; };
     const hk = hookOf();
