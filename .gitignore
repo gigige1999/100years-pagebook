@@ -10,3 +10,6 @@ _steps.json
 # 系统与编辑器
 .DS_Store
 node_modules/
+
+# 发布打包产物（./build.sh 生成）
+dist/

@@ -6,6 +6,7 @@ import { FeltPianoPlayer } from 'papercraft/paper-music.js';
 import { Book, DIM, LAST_SPREAD } from './book.js';
 import { buildSpread } from './spread.js';
 import { createUI } from './ui.js';
+import { initPlatform, loadProgress, saveProgress, log } from './platform.js';
 import { makeGame } from './games.js';
 import { HINTS, SCORE, CAPTIONS, CHAPTERS } from './story.js';
 
@@ -126,6 +127,7 @@ function setMuted(m) { muted = m; sfx.setMuted(m); music.setMuted(m); ui.sound(!
 // ---- 状态 --------------------------------------------------------------------------------------------------------
 const app = { mode: 'cover', focus: null };
 let book = null;
+let lastSavedSpread = null;
 
 /** 当前跨页右页（第 book.spread + 1 张 leaf 的正面）上的机关页控制器。 */
 const hookOf = () => (book && book.spread >= 0 ? book.hooks[book.spread + 1] : null);
@@ -134,14 +136,21 @@ const pageTop = () => { const k = book.spread + 1; return book.pivotR(k) + book.
 
 function updateChrome() {
   const s = book.spread;
+  let label = '封面';
   if (s < 0) { ui.chapter('', ''); ui.hint(HINTS.closed); }
   else {
     const ch = s <= 7 ? CHAPTERS[s] : null;
+    label = ch ? `第${CN[s]}章 · ${ch.title}` : '尾声 · 羊皮卷';
     ui.chapter(ch ? `第${CN[s]}章 · ${ch.title}` : '完', ch ? ch.sub : '羊皮卷的最后一行');
     ui.hint(app.mode === 'scene' ? HINTS.scene : (s >= LAST_SPREAD ? HINTS.end : (gameOf() && !gameOf().done ? HINTS.game : HINTS.spread)));
   }
   ui.nav(s > -1, true);      // 最后一页的 › 是「合上书」，封面上的 › 是「翻开书」
   refreshTask();
+  if (s !== lastSavedSpread) {      // 阅读进度记到云端，下次打开接着读
+    lastSavedSpread = s;
+    saveProgress(s, label);
+    if (s >= 0) log('book:page', { spread: s, chapter: label });
+  }
 }
 
 // ---- 每章的小机关（第二章起） ------------------------------------------------------------------------------
@@ -155,6 +164,8 @@ const gameCtx = {
     sfx.flap({ key: 'solved', size: 0.9, up: true, pan: 0, distance: 0 });
     punch();
     refreshTask();
+    const chapter = book ? book.spread + 1 : 0;
+    if (chapter >= 2 && chapter <= 8) log('chapter:solved', { chapter });
   },
   /** 点错：任务卡抖一下。 */
   wrong: () => ui.taskShake(),
@@ -437,13 +448,22 @@ function schedule() {
 
 async function main() {
   document.title = '百年孤独 · 立体书（载入中）';
+  const platformReady = initPlatform();      // 与搭建并行：握手失败也不影响游戏
   resize();
   schedule();
   await build();
+  await platformReady;
 
-  // 截图 / 调试钩子：?shot=cover|spread|scene|free
+  // 接着上次读到的地方；截图钩子与首次打开从封面开始
+  const saved = SHOT ? null : await loadProgress();
   const n = Number(Q.get('n') || 0);
-  if (SHOT === 'free') {   // 自由取景：?shot=free&tx=&ty=&tz=&dist=&yaw=&pitch=&n=跨页
+  if (saved !== null && saved >= 0 && saved <= LAST_SPREAD) {
+    await book.jump(saved);
+    app.mode = 'spread';
+    setView(VIEWS.spread(saved), true);
+    log('book:resume', { spread: saved });
+  }
+  else if (SHOT === 'free') {   // 自由取景：?shot=free&tx=&ty=&tz=&dist=&yaw=&pitch=&n=跨页
     const f = (k, d) => (Q.has(k) ? Number(Q.get(k)) : d);
     await book.jump(f('n', -1));
     setView({ target: [f('tx', 0), f('ty', 0), f('tz', 0)], yaw: f('yaw', 0), pitch: f('pitch', 50), dist: f('dist', 40) }, true);

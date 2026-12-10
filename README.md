@@ -80,6 +80,20 @@ _ref_papercraft/  papercraft 原仓库副本（仅参考，不入库）
 | `?flat=1` | 预览立体件折平后的样子 |
 | `?dbg=1` | 控制台打印构建耗时、镜头、堆叠、折平数据，以及每个玩法件在屏幕上的坐标（`[dbg] screen`，自动化验证时照着点） |
 
+## 发布（星匣 / Star-letter）
+
+```bash
+./build.sh                # 打包运行所需文件到 dist/（目录模式发布）
+star-letter check .       # 发布前预检
+star-letter publish --draft   # 草稿
+star-letter publish           # 正式发布
+```
+
+- `star-letter.json` 里 `gameFile: "./dist"`（目录模式，importmap 与 `vendor/`、`lib/` 的相对引用才能带上）；`screen: 1` 横屏，`priceType: 2` + `price: 600`（600 星光币 ≈ ¥6，平台 1 元 = 100 星光币）。
+- 封面 `art/cover.png`、图标 `art/icon.png` 由游戏自身的封面场景截图/裁切而来。
+- 接入了平台 SDK（`src/platform.js`）：`sdk.storage` 记阅读进度（下次打开接着读）、`sdk.log` 记翻页与通关节点。不在平台宿主内时 SDK 静默失效，游戏照常运行。
+- 只声明了 `storage` 能力；未使用 AI / 兑换 / 排行榜 / 联机。
+
 ## 已知限制
 
 - 八章机关页共用一个搭建器（`src/spread.js`），每章的纸件表在 `src/layouts.js`；加纸件只要往表里添一行。

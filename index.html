@@ -90,6 +90,8 @@
 </style>
 <!-- three.js 已本地化到 vendor/；papercraft/ 指向 lib/ -->
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "papercraft/": "./lib/" } }</script>
+<!-- 星匣平台 SDK（IIFE）：提供云存档与日志；不在平台宿主内时游戏照常运行 -->
+<script src="https://game.virtualoverapp.com/api/developer/game-sdk/v2/sdk.iife.js"></script>
 </head>
 <body>
 <div id="stage"></div>
