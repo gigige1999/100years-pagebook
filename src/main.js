@@ -259,9 +259,22 @@ function leaveScene(silent = false) {
 
 // ---- 拾取 --------------------------------------------------------------------------------------------------------
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), pagePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1), _hit = new THREE.Vector3();
-function aim(e) {
+/** 画面逻辑尺寸：打包版竖屏时整页旋转 90°，逻辑宽高与屏幕宽高互换。 */
+function viewSize() {
+  const v = window.__slView;
+  if (v && v.rot) return { w: Math.max(2, v.lw), h: Math.max(2, v.lh) };
+  return { w: Math.max(2, innerWidth), h: Math.max(2, innerHeight) };
+}
+/** 屏幕坐标 → 画布内部坐标（旋转时由 orient.js 换算，两个轴互换）。 */
+function localPoint(e) {
+  const v = window.__slView;
+  if (v && v.rot) return v.point(e.clientX, e.clientY);
   const r = canvas.getBoundingClientRect();
-  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  return { x: e.clientX - r.left, y: e.clientY - r.top };
+}
+function aim(e) {
+  const p = localPoint(e), w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+  ndc.set((p.x / w) * 2 - 1, -(p.y / h) * 2 + 1);
   ray.setFromCamera(ndc, camera);
 }
 function pickPiece(e) {
@@ -274,12 +287,12 @@ function pickPiece(e) {
     if (o) return { cap: o.userData.caption || null, play: o.userData.play || null };
   }
   // 没打中任何纸件：玩法纸件就近吸附（细腿的椅子、蝴蝶的细茎、矮矮的标签都很难点中）
-  const r = canvas.getBoundingClientRect();
+  const p = localPoint(e), w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
   let best = null, bd = 34;
   for (const it of hook.items) {
     if (it.child || !it.play) continue;
     _v.set(it.x, pageTop() + it.height * 0.5, DIM.PD / 2 - it.y).project(camera);
-    const d = Math.hypot((_v.x * 0.5 + 0.5) * r.width + r.left - e.clientX, (-_v.y * 0.5 + 0.5) * r.height + r.top - e.clientY);
+    const d = Math.hypot((_v.x * 0.5 + 0.5) * w - p.x, (-_v.y * 0.5 + 0.5) * h - p.y);
     if (d < bd) { bd = d; best = it; }
   }
   return best ? { cap: best.cap, play: best.play } : null;
@@ -310,14 +323,16 @@ function click(e) {
 const ptr = { down: false, x: 0, y: 0, moved: 0 };
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio(); markInput();
-  ptr.down = true; ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved = 0;
+  const p = localPoint(e);
+  ptr.down = true; ptr.x = p.x; ptr.y = p.y; ptr.moved = 0;
   canvas.setPointerCapture?.(e.pointerId);
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!ptr.down) return;
   markInput();
-  const dx = e.clientX - ptr.x, dy = e.clientY - ptr.y;
-  ptr.x = e.clientX; ptr.y = e.clientY; ptr.moved += Math.abs(dx) + Math.abs(dy);
+  const p = localPoint(e);
+  const dx = p.x - ptr.x, dy = p.y - ptr.y;
+  ptr.x = p.x; ptr.y = p.y; ptr.moved += Math.abs(dx) + Math.abs(dy);
   rig.u.yaw = clamp(rig.u.yaw - dx * 0.16, -42, 42);
   rig.u.pitch = clamp(rig.u.pitch + dy * 0.12, -20, 24);
 });
@@ -342,7 +357,7 @@ ui.onSound(() => { unlockAudio(); setMuted(!muted); });
 const QUALITY = { ratio: Math.min(devicePixelRatio || 1, 1.5), max: Math.min(devicePixelRatio || 1, 1.5), min: 0.75, ema: 16, n: 0, cool: 0 };
 
 function resize() {
-  const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight);
+  const { w, h } = viewSize();
   renderer.setPixelRatio(QUALITY.ratio);
   renderer.setSize(w, h);
   camera.aspect = w / h;
@@ -352,6 +367,8 @@ function resize() {
   if (rig.view) setView(rig.view);
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', resize);
+window.addEventListener('slview', resize);   // 打包版横屏适配转屏后重排
 
 // ---- 预装订（空闲时铺后面的页） -------------------------------------------------------------------------------------
 /** 让出一帧：优先用浏览器空闲时段，没有 requestIdleCallback 就等一小会儿。 */
@@ -546,8 +563,14 @@ async function main() {
     console.log('[dbg] pop', JSON.stringify({ hooks: Object.keys(book.hooks), maxLayer: hk?.maxLayer, n: hk?.items.length, maxHeight: hk?.maxHeight, folded: hk && [hk.foldedBottom, hk.foldedTop, hk.popHeight], pageTop: pageTop() }));
     console.log('[dbg] canvas', canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight, 'frames', frames, 'glerr', renderer.getContext().getError());
     // 每个可玩纸件在屏幕上的位置（自动化验证用：照着这些坐标点）
-    const r = canvas.getBoundingClientRect();
-    const proj = (it) => { const v = new THREE.Vector3(it.x, pageTop() + (it.piece.height || 0) * 0.5, DIM.PD / 2 - it.y).project(camera); return [Math.round((v.x * 0.5 + 0.5) * r.width + r.left), Math.round((-v.y * 0.5 + 0.5) * r.height + r.top)]; };
+    // 页面内部坐标 → 屏幕坐标（打包版竖屏旋转时两轴互换，调试坐标才能在屏幕上报准）
+    const toScreen = (x, y) => {
+      const v = window.__slView;
+      if (v && v.rot) return { x: v.pw - y, y: x };
+      const r = canvas.getBoundingClientRect();
+      return { x: x + r.left, y: y + r.top };
+    };
+    const proj = (it) => { const v = new THREE.Vector3(it.x, pageTop() + (it.piece.height || 0) * 0.5, DIM.PD / 2 - it.y).project(camera); const p = toScreen((v.x * 0.5 + 0.5) * canvas.clientWidth, (-v.y * 0.5 + 0.5) * canvas.clientHeight); return [Math.round(p.x), Math.round(p.y)]; };
     console.log('[dbg] screen', JSON.stringify(Object.fromEntries(Object.keys(hk?.byPlay || {}).map((k) => [k, proj(hk.byPlay[k])]))));
     for (const k of Object.keys(book.hooks)) {   // 每个机关页的纸件在世界里的上下范围（查穿模）
       const L = book.leaves[k];

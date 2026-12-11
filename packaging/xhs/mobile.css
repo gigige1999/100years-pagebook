@@ -1,0 +1,47 @@
+/* 百年孤独 · 立体书｜打包版横屏 / 触摸适配（配合 orient.js）
+ * html.rot-land：竖屏宿主，整页旋转 90° 变成横屏（transform-origin 左上角）
+ * --app-w / --app-h：逻辑（横屏）宽高，由 orient.js 写入
+ */
+
+html {
+  background: #1c110b;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-text-size-adjust: 100%;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  width: var(--app-w, 100vw);
+  height: var(--app-h, 100vh);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 竖屏宿主：顺时针转 90°，页面左上角落到屏幕右上角 */
+html.rot-land body {
+  position: fixed;
+  left: 0;
+  top: 0;
+  /* 平移量是「逻辑高度」（= 屏幕宽度）：rotate(90deg) 后 x 落在 [-lh, 0]，右移 lh 才铺满屏幕 */
+  transform: translate(var(--app-h, 100vw), 0) rotate(90deg);
+  -webkit-transform: translate(var(--app-h, 100vw), 0) rotate(90deg);
+  transform-origin: 0 0;
+  -webkit-transform-origin: 0 0;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+/* 滚动由容器统一管理，页面自身不滚动 */
+#stage,
+#ui {
+  overflow: hidden;
+}

@@ -100,6 +100,22 @@ star-letter publish           # 正式发布
 - 接入了平台 SDK（`src/platform.js`）：`sdk.storage` 记阅读进度（下次打开接着读）、`sdk.log` 记翻页与通关节点。不在平台宿主内时 SDK 静默失效，游戏照常运行。
 - 只声明了 `storage` 能力；未使用 AI / 兑换 / 排行榜 / 联机。
 
+## 小红书小工具包（xhs）
+
+```bash
+python3 packaging/build_xhs.py        # 生成 dist-xhs/ 与 百年孤独-立体书-xhs.zip，并跑自检
+python3 packaging/build_xhs.py --no-zip
+```
+
+按 `minitool-zip-builder` 规范打包（纯离线、`index.html` 在 zip 根、脚本全部外置、无外部资源）：
+
+- **离线**：去掉平台 SDK 外链与 `importmap`（容器 CSP 不允许内联脚本），JS 里的裸模块名 `three` / `papercraft/*` 在打包时改写成包内相对路径 `../vendor/…`、`../lib/…`。
+- **默认横屏**：竖屏宿主由 `packaging/xhs/orient.js` + `mobile.css` 把整页旋转 90°，逻辑尺寸 = 屏幕长边 × 短边；游戏侧用 `window.__slView` 换算视口与指针坐标（网页版没有这个对象，行为不变）。
+- **不含**：`star-letter.json`、`README`、`LICENSE`、`.DS_Store`、`*.map`。
+- 自检脚本会核对：包结构与文件类型、无内联脚本 / 行内事件 / 外部地址、viewport 含 `viewport-fit=cover`、所有 `src`/`href`/`import` 都能在包内解析、体积。
+
+体积：21 个文件，解压 2.49 MB，zip 约 560 KB。
+
 ## 已知限制
 
 - 八章机关页共用一个搭建器（`src/spread.js`），每章的纸件表在 `src/layouts.js`；加纸件只要往表里添一行。
@@ -107,3 +123,4 @@ star-letter publish           # 正式发布
 - 声音与配乐已接入（首次点击后解锁），但尚未做听感校对。
 - 需要支持 WebGL2 的浏览器；建议桌面浏览器 + 独立显卡或 Apple Silicon。
 - 后台标签页里 `requestAnimationFrame` 会停摆，渲染循环有定时器兜底，但帧率会降到约 10 fps。
+- 小红书小工具版没有云存档（离线包不联网），每次从封面读起；网页版与星匣版有进度存档。

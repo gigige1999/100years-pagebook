@@ -13,3 +13,6 @@ node_modules/
 
 # 发布打包产物（./build.sh 生成）
 dist/
+
+# 小红书小工具中间产物（zip 本身入库）
+dist-xhs/
