@@ -96,7 +96,19 @@ star-letter publish           # 正式发布
 ```
 
 - `star-letter.json` 里 `gameFile: "./dist"`（目录模式，importmap 与 `vendor/`、`lib/` 的相对引用才能带上）；`screen: 1` 横屏，`priceType: 2` + `price: 600`（600 星光币 ≈ ¥6，平台 1 元 = 100 星光币）。
-- 封面 `art/cover.png`、图标 `art/icon.png` 由游戏自身的封面场景截图/裁切而来。
+- 封面与图标都由游戏自身的封面场景渲染而来（不是另做的图）：
+
+| 文件 | 尺寸 | 用途 |
+| --- | --- | --- |
+| `art/cover.png` | 1920×1080 | 星匣平台封面（横版） |
+| `art/icon.png` | 600×600 | 星匣平台图标（徽章裁切） |
+| `art/cover-portrait-1200.png` | 1200×1600（3:4） | 竖版封面（小红书等竖版位） |
+| `art/cover-portrait-750.png` | 750×1000（3:4） | 同上，小尺寸 |
+| `art/icon-square-1024.png` | 1024×1024 | 方形图标 |
+| `art/icon-square-512.png` | 512×512 | 方形图标（小尺寸） |
+
+  取图方法：`?shot=cover` 按视口比例自动取景，窗口尺寸就是出图尺寸，例如
+  `--window-size=1200,1600` 出 3:4 竖版、`--window-size=1024,1024` 出方图；方图再镜像补边 + 轻微暗角。
 - 接入了平台 SDK（`src/platform.js`）：`sdk.storage` 记阅读进度（下次打开接着读）、`sdk.log` 记翻页与通关节点。不在平台宿主内时 SDK 静默失效，游戏照常运行。
 - 只声明了 `storage` 能力；未使用 AI / 兑换 / 排行榜 / 联机。
 
