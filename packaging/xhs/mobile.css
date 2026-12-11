@@ -1,5 +1,6 @@
 /* 百年孤独 · 立体书｜打包版横屏 / 触摸适配（配合 orient.js）
- * html.rot-land：竖屏宿主，整页旋转 90° 变成横屏（transform-origin 左上角）
+ * html.rot-land ：竖屏宿主，整页旋转 90° 变成横屏（transform-origin 左上角）
+ * html.ui-compact：逻辑高度 <= 520（手机横屏），左上角题签与任务卡收紧
  * --app-w / --app-h：逻辑（横屏）宽高，由 orient.js 写入
  */
 
@@ -24,12 +25,12 @@ body {
   user-select: none;
 }
 
-/* 竖屏宿主：顺时针转 90°，页面左上角落到屏幕右上角 */
+/* 竖屏宿主：顺时针转 90°，页面左上角落到屏幕右上角
+   平移量是「逻辑高度」（= 屏幕宽度）：rotate(90deg) 后 x 落在 [-lh, 0]，右移 lh 才铺满屏幕 */
 html.rot-land body {
   position: fixed;
   left: 0;
   top: 0;
-  /* 平移量是「逻辑高度」（= 屏幕宽度）：rotate(90deg) 后 x 落在 [-lh, 0]，右移 lh 才铺满屏幕 */
   transform: translate(var(--app-h, 100vw), 0) rotate(90deg);
   -webkit-transform: translate(var(--app-h, 100vw), 0) rotate(90deg);
   transform-origin: 0 0;
@@ -45,3 +46,27 @@ button {
 #ui {
   overflow: hidden;
 }
+
+/* 矮屏紧凑版式：与 index.html 里 @media (max-height: 520px) 那份保持一致。
+   旋转成横屏后物理视口仍是竖的，媒体查询看不到逻辑高度，所以这里用 class 兜住。 */
+html.ui-compact #chapter { left: 18px; top: 10px; }
+html.ui-compact #chapter b { font-size: 15px; letter-spacing: .2em; }
+html.ui-compact #chapter span { font-size: 11px; margin-top: 4px; letter-spacing: .12em; opacity: .7; }
+html.ui-compact #task { left: 18px; top: 58px; width: min(214px, 52vw); padding: 8px 10px 9px; }
+html.ui-compact #task h4 { font-size: 12.5px; margin-bottom: 4px; letter-spacing: .14em; }
+html.ui-compact #task p { font-size: 11px; line-height: 1.6; }
+html.ui-compact #taskdots { margin-top: 6px; gap: 4px; }
+html.ui-compact #taskdots i { width: 7px; height: 7px; }
+html.ui-compact #taskline { font-size: 11px; margin-top: 5px !important; line-height: 1.5; }
+html.ui-compact #taskreset { width: 20px; height: 20px; font-size: 13px; right: 2px; top: 2px; }
+html.ui-compact #taskstamp { font-size: 10px; right: 26px; top: 6px; padding: 1px 5px 2px 7px; }
+html.ui-compact #caption { left: 14px; bottom: 44px; width: min(248px, 50vw); padding: 10px 12px 12px; }
+html.ui-compact #caption h3 { font-size: 13.5px; margin-bottom: 5px; letter-spacing: .12em; }
+html.ui-compact #caption h3::after { width: 24px; margin-top: 6px; }
+html.ui-compact #caption p { font-size: 11.5px; line-height: 1.6; }
+html.ui-compact #capclose { width: 22px; height: 22px; font-size: 16px; right: 4px; top: 2px; }
+html.ui-compact #hint { font-size: 11px; letter-spacing: .05em; bottom: 10px; }
+html.ui-compact #nav { right: 10px; bottom: 10px; gap: 8px; }
+html.ui-compact #nav button,
+html.ui-compact #sound { width: 30px; height: 30px; font-size: 15px; }
+html.ui-compact #sound { right: 12px; top: 10px; }

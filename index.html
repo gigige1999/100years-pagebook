@@ -87,6 +87,31 @@
     #chapter { left: 18px; top: 18px; } #caption { left: 14px; bottom: 74px; } #task { left: 14px; top: 78px; }
     #hint { font-size: 11px; letter-spacing: .08em; bottom: 68px; } #nav { right: 14px; bottom: 16px; } #sound { right: 14px; top: 14px; }
   }
+  /* 矮屏（手机横屏，逻辑高度约 390px）：题签与任务卡收紧，别让左上角那两条挡住书。
+     打包版竖屏旋转成横屏时，物理视口仍是竖的，由 orient.js 给 html 加 .ui-compact，
+     规则同下面这份（写在 packaging/xhs/mobile.css 里）。 */
+  @media (max-height: 520px) {
+    #chapter { left: 18px; top: 10px; }
+    #chapter b { font-size: 15px; letter-spacing: .2em; }
+    #chapter span { font-size: 11px; margin-top: 4px; letter-spacing: .12em; opacity: .7; }
+    #task { left: 18px; top: 58px; width: min(214px, 52vw); padding: 8px 10px 9px; }
+    #task h4 { font-size: 12.5px; margin-bottom: 4px; letter-spacing: .14em; }
+    #task p { font-size: 11px; line-height: 1.6; }
+    #taskdots { margin-top: 6px; gap: 4px; }
+    #taskdots i { width: 7px; height: 7px; }
+    #taskline { font-size: 11px; margin-top: 5px !important; line-height: 1.5; }
+    #taskreset { width: 20px; height: 20px; font-size: 13px; right: 2px; top: 2px; }
+    #taskstamp { font-size: 10px; right: 26px; top: 6px; padding: 1px 5px 2px 7px; }
+    #caption { left: 14px; bottom: 44px; width: min(248px, 50vw); padding: 10px 12px 12px; }
+    #caption h3 { font-size: 13.5px; margin-bottom: 5px; letter-spacing: .12em; }
+    #caption h3::after { width: 24px; margin-top: 6px; }
+    #caption p { font-size: 11.5px; line-height: 1.6; }
+    #capclose { width: 22px; height: 22px; font-size: 16px; right: 4px; top: 2px; }
+    #hint { font-size: 11px; letter-spacing: .05em; bottom: 10px; }
+    #nav { right: 10px; bottom: 10px; gap: 8px; }
+    #nav button, #sound { width: 30px; height: 30px; font-size: 15px; }
+    #sound { right: 12px; top: 10px; }
+  }
 </style>
 <!-- three.js 已本地化到 vendor/；papercraft/ 指向 lib/ -->
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.js", "papercraft/": "./lib/" } }</script>
