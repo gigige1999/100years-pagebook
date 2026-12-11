@@ -60,6 +60,28 @@
   #task.shake { animation: taskshake .34s ease; }
   @keyframes taskshake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } 88% { transform: translateX(1px); } }
 
+  /* 关注解锁（第二章之前）：纸质卡片 + 深色遮罩，与图注同一套纸感 */
+  #gate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; z-index: 30;
+    background: rgba(12, 7, 4, .62); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+  #gate.on { display: flex; }
+  #gate .card { position: relative; width: min(430px, 86vw); padding: 22px 24px 20px; text-align: left;
+    background: linear-gradient(180deg, rgba(244, 234, 212, .98), rgba(232, 219, 190, .98)); color: var(--ink);
+    border: 1px solid rgba(59, 36, 22, .35); box-shadow: 0 18px 50px rgba(6, 3, 1, .55), inset 0 0 0 4px rgba(244, 234, 212, .9), inset 0 0 0 5px rgba(59, 36, 22, .26); }
+  #gate h3 { margin: 0 0 5px; font-size: 18px; letter-spacing: .14em; }
+  #gate .sub { margin: 0 0 14px; font-size: 12px; letter-spacing: .08em; opacity: .62; }
+  #gate ol { margin: 0 0 16px; padding-left: 18px; font-size: 13px; line-height: 1.95; }
+  #gate ol li::marker { color: #9b3c2b; }
+  #gate .acct { font-weight: 700; color: #9b3c2b; letter-spacing: .04em; }
+  #gate .row { display: flex; gap: 10px; }
+  #gate button { font: inherit; cursor: pointer; border-radius: 2px; }
+  #gate .primary { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; letter-spacing: .12em; color: #f7eeda; background: #9b3c2b; border: 0; }
+  #gate .primary:hover { background: #ad4634; }
+  #gate .ghost { flex: 1 1 auto; padding: 10px 14px; font-size: 14px; letter-spacing: .12em; color: var(--ink); background: none; border: 1px solid rgba(59, 36, 22, .45); }
+  #gate .ghost:hover { border-color: var(--ink); }
+  #gate .close { position: absolute; right: 5px; top: 1px; width: 28px; height: 28px; font-size: 20px; line-height: 1;
+    color: rgba(59, 36, 22, .5); background: none; border: 0; }
+  #gate .close:hover { color: var(--ink); }
+
   /* 图注 */
   #caption { position: absolute; left: 34px; bottom: 62px; width: min(340px, 78vw); padding: 18px 22px 20px; pointer-events: auto;
     background: linear-gradient(180deg, rgba(244, 234, 212, .97), rgba(232, 219, 190, .97)); color: var(--ink);
@@ -111,6 +133,11 @@
     #nav { right: 10px; bottom: 10px; gap: 8px; }
     #nav button, #sound { width: 30px; height: 30px; font-size: 15px; }
     #sound { right: 12px; top: 10px; }
+    #gate .card { width: min(340px, 62vw); padding: 14px 16px 13px; }
+    #gate h3 { font-size: 14px; }
+    #gate .sub { font-size: 10px; margin-bottom: 9px; }
+    #gate ol { font-size: 11px; line-height: 1.7; margin-bottom: 11px; padding-left: 15px; }
+    #gate .primary, #gate .ghost { padding: 8px 10px; font-size: 12px; }
   }
 </style>
 <!-- three.js 已本地化到 vendor/；papercraft/ 指向 lib/ -->
@@ -133,6 +160,22 @@
   <div id="hint"></div>
   <div id="nav"><button id="prev" aria-label="上一页">‹</button><button id="next" aria-label="下一页">›</button></div>
   <button id="sound" aria-label="声音开关">♪</button>
+</div>
+<div id="gate" aria-hidden="true">
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+    <button class="close" id="gateClose" aria-label="关闭">×</button>
+    <h3 id="gateTitle">第二章 · 关注解锁</h3>
+    <p class="sub">这一章写给关注了作者的人</p>
+    <ol>
+      <li>打开小红书 App</li>
+      <li>搜索并关注 <b class="acct" id="gateAcct">作者</b></li>
+      <li>回到这里，点下面的按钮</li>
+    </ol>
+    <div class="row">
+      <button class="primary" id="gateGo">去小红书关注</button>
+      <button class="ghost" id="gateDone">我已经关注了</button>
+    </div>
+  </div>
 </div>
 <script type="module" src="./src/main.js"></script>
 </body>

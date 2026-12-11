@@ -95,3 +95,57 @@ async function flush() {
   }
   flushing = false;
 }
+
+// ---- 通用小 KV（关注解锁这类标记）-------------------------------------------------------------------------
+// 按环境挑后端：星匣宿主 → sdk.storage（平台能力，落云）；小红书容器 → 容器 Storage；纯网页 → localStorage。
+// 注意：星匣宿主下绝不会走 localStorage，解锁状态一律落在平台存储里。
+const LS_PREFIX = 'sl:book:';
+
+function localStore() {
+  try { return window.localStorage || null; } catch { return null; }
+}
+
+/** 读一个标记；读不到 / 读失败都返回 null（调用方自己决定默认值）。 */
+export async function kvGet(key) {
+  if (ready) {
+    try {
+      const { value } = await platformSdk.storage.get({ key });
+      return value ?? null;
+    } catch (err) {
+      warnLog('kv:get-failed', { key, message: String(err?.message || err) });
+      return null;
+    }
+  }
+  const mt = window.xhs && window.xhs.miniTool;
+  if (mt && typeof mt.getStorage === 'function') {
+    try {
+      const res = await mt.getStorage({ key });
+      return res && typeof res.data === 'string' ? JSON.parse(res.data) : null;
+    } catch { return null; }
+  }
+  const ls = localStore();
+  try { const raw = ls && ls.getItem(LS_PREFIX + key); return raw ? JSON.parse(raw) : null; } catch { return null; }
+}
+
+/** 写一个标记；写不进去返回 false，不抛。 */
+export async function kvSet(key, value) {
+  if (ready) {
+    try {
+      await platformSdk.storage.set({ key, value });
+      return true;
+    } catch (err) {
+      warnLog('kv:set-failed', { key, message: String(err?.message || err) });
+      return false;
+    }
+  }
+  const mt = window.xhs && window.xhs.miniTool;
+  if (mt && typeof mt.setStorage === 'function') {
+    try { await mt.setStorage({ key, data: JSON.stringify(value) }); return true; } catch { return false; }
+  }
+  const ls = localStore();
+  try {
+    if (!ls) return false;
+    ls.setItem(LS_PREFIX + key, JSON.stringify(value));
+    return true;
+  } catch { return false; }
+}

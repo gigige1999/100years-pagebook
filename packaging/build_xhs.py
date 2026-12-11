@@ -155,10 +155,14 @@ BANNED_JS = [
 
 
 def strip_comments(src):
-    """去掉 /* */ 与 // 注释（用于外部地址与禁用 API 扫描，避免文档链接误报）。"""
-    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    src = re.sub(r"(?m)^\s*//.*$", "", src)
-    src = re.sub(r"(?<=[;})\]])\s*//[^\n]*", "", src)
+    """去掉注释，但**保留换行**，这样报出来的行号和原文件对得上。
+
+    只处理块注释与整行 // 注释：URL 里的 "//" 不能被当成注释切掉，否则外部地址会漏检。
+    """
+    def blank(m):
+        return re.sub(r"[^\n]", " ", m.group(0))
+    src = re.sub(r"/\*.*?\*/", blank, src, flags=re.S)
+    src = re.sub(r"(?m)^[ \t]*//[^\n]*", blank, src)
     return src
 
 
@@ -184,19 +188,35 @@ def audit():
         #    vendor/ 是 three.js 官方发行版：里面有大量「文档链接注释」和从不执行的
         #    FileLoader（fetch/XHR）代码路径，静态扫描必然误报；它是否真的联网由
         #    运行期检查（见 packaging/verify_xhs.py 的 CDP 网络断言）负责。
+        allowed_hits = []
         for n in names:
             if not n.endswith((".html", ".css", ".js")):
                 continue
             if n.startswith("vendor/"):
                 continue
-            txt = strip_comments(z.read(n).decode("utf-8", "replace"))
+            raw = z.read(n).decode("utf-8", "replace")
+            txt = strip_comments(raw)
+            raw_lines = raw.splitlines()
             for m in re.finditer(r"https?://[^\s'\"<>)]+", txt):
                 url = m.group(0)
+                lineno = txt[: m.start()].count("\n")
+                raw_line = raw_lines[lineno] if lineno < len(raw_lines) else ""
+                # 只当字符串用（不加载）的地址，用 AUDIT_ALLOW 就地标注
+                if "AUDIT_ALLOW" in raw_line:
+                    allowed_hits.append("%s:%d 外部地址（AUDIT_ALLOW，仅作字符串）%s" % (n, lineno + 1, url[:48]))
+                    continue
                 fails.append("%s 含外部地址 %s" % (n, url[:70]))
             if n.endswith(".js"):
                 for pat, label in BANNED_JS:
                     for m in re.finditer(pat, txt):
+                        hit = m.group(0)
                         line = txt[: m.start()].count("\n") + 1
+                        # 少数调用只在「非容器」分支里执行（容器里走不进去），文件里会用
+                        # AUDIT_ALLOW <调用> 明确标注；其余一律算失败。
+                        key = re.sub(r"\s*\($", "", hit.strip())
+                        if ("AUDIT_ALLOW %s" % key) in raw:
+                            allowed_hits.append("%s:%d %s（AUDIT_ALLOW，仅非容器分支）" % (n, line, hit))
+                            continue
                         fails.append("%s:%d 使用禁用能力（%s）" % (n, line, label))
         # 3 index.html 规则
         html = z.read("index.html").decode("utf-8")
@@ -231,6 +251,8 @@ def audit():
             if rel and rel not in names:
                 fails.append("index.html 引用的 %s 不在 zip 内" % r)
         info.append("index.html 引用：%d 处，全部在包内" % len([r for r in refs if not r.startswith(("data:", "#"))]))
+        for a in allowed_hits:
+            info.append("放行：" + a)
         # 5 import 图完整（裸模块名残留 = 运行时会 404）
         for n in names:
             if not n.endswith(".js"):
