@@ -8,7 +8,6 @@ export function createUI() {
     task: $('task'), taskTitle: $('tasktitle'), taskBrief: $('taskbrief'), taskDots: $('taskdots'), taskLine: $('taskline'), taskReset: $('taskreset'),
     caption: $('caption'), capTitle: $('captitle'), capText: $('captext'), capClose: $('capclose'),
     hint: $('hint'), prev: $('prev'), next: $('next'), sound: $('sound'),
-    gate: $('gate'), gateAcct: $('gateAcct'), gateGo: $('gateGo'), gateDone: $('gateDone'), gateClose: $('gateClose'),
   };
   const api = {
     el,
@@ -56,21 +55,6 @@ export function createUI() {
     onClose(fn) { el.capClose.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
     onReset(fn) { el.taskReset.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
     onSound(fn) { el.sound.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
-    /** 关注解锁弹层：on=显示 / 收起。 */
-    gate(on) {
-      el.gate.classList.toggle('on', !!on);
-      el.gate.setAttribute('aria-hidden', on ? 'false' : 'true');
-    },
-    /** 容器里开不了外链，就不显示「去关注」那颗按钮，把唯一的自证按钮做成主按钮。 */
-    gateCanOpen(canOpen) {
-      el.gateGo.style.display = canOpen ? '' : 'none';
-      el.gateDone.classList.toggle('primary', !canOpen);
-      el.gateDone.classList.toggle('ghost', canOpen);
-    },
-    gateAcct(text) { if (el.gateAcct) el.gateAcct.textContent = text; },
-    onGateGo(fn) { el.gateGo.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
-    onGateDone(fn) { el.gateDone.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
-    onGateClose(fn) { el.gateClose.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); },
     hide() { $('ui').style.display = 'none'; },
   };
   return api;

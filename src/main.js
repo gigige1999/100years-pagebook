@@ -7,7 +7,6 @@ import { Book, DIM, LEAVES, LAST_SPREAD } from './book.js';
 import { buildSpread } from './spread.js';
 import { createUI } from './ui.js';
 import { initPlatform, loadProgress, saveProgress, log } from './platform.js';
-import { ACCOUNT, gateEnabled, inContainer, isFollowed, loadFollow, markFollowed, openFollowLink } from './follow.js';
 import { makeGame } from './games.js';
 import { HINTS, SCORE, CAPTIONS, CHAPTERS } from './story.js';
 
@@ -194,40 +193,6 @@ function refreshTask() {
   if (taskDone && !wasDone && app.mode !== 'scene') ui.hint(HINTS.spread);   // 通关了：底部提示换成「可以翻页了」
 }
 
-// ---- 关注解锁：翻开第二章之前，先关注作者的小红书账号 -------------------------------------------------------
-let gateOpen = false;
-let gateResolve = null;
-
-/** 弹一次关注解锁。已关注直接过；弹层里点了「已关注」返回 true，关掉返回 false。 */
-function askFollow() {
-  if (isFollowed()) return Promise.resolve(true);
-  if (gateOpen) return Promise.resolve(false);
-  gateOpen = true;
-  ui.gateCanOpen(!inContainer());
-  ui.gate(true);
-  ui.hint('');
-  return new Promise((resolve) => { gateResolve = resolve; });
-}
-
-function closeGate(ok) {
-  if (!gateOpen) return;
-  gateOpen = false;
-  ui.gate(false);
-  const resolve = gateResolve;
-  gateResolve = null;
-  if (resolve) resolve(ok);
-}
-
-ui.onGateGo(() => {
-  if (!openFollowLink()) ui.hint('请在小红书里搜索并关注');
-});
-ui.onGateDone(async () => {
-  await markFollowed();
-  log('follow:unlocked');
-  closeGate(true);
-});
-ui.onGateClose(() => closeGate(false));
-
 let paging = false;   // 正在为翻页补搭机关页（搭建期间不让第二次翻页插进来）
 let stitchTimer = 0;
 /**
@@ -241,13 +206,8 @@ async function ensurePages(...ks) {
   finally { clearTimeout(stitchTimer); }
 }
 async function goNext() {
-  if (!book || book.busy || paging || gateOpen) return;
+  if (!book || book.busy || paging) return;
   if (book.spread >= LAST_SPREAD) { await closeBook(); return; }
-  // 第二章（跨页 1）要先关注：只在小红书包里生效（window.__SL_FOLLOW_GATE__）
-  if (book.spread === 0 && gateEnabled() && !isFollowed()) {
-    const ok = await askFollow();
-    if (!ok) return;
-  }
   if (app.mode === 'scene') leaveScene(true);
   paging = true;
   try { await ensurePages(book.spread + 2); } finally { paging = false; }
@@ -271,7 +231,7 @@ async function closeBook() {
 }
 
 async function goPrev() {
-  if (!book || book.busy || paging || gateOpen || book.spread <= -1) return;
+  if (!book || book.busy || paging || book.spread <= -1) return;
   if (app.mode === 'scene') leaveScene(true);
   paging = true;
   try { await ensurePages(book.spread); } finally { paging = false; }
@@ -384,7 +344,7 @@ window.addEventListener('keydown', (e) => {
   unlockAudio(); markInput();
   if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); goNext(); }
   else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPrev(); }
-  else if (e.key === 'Escape') { if (gateOpen) closeGate(false); else if (app.mode === 'scene') leaveScene(); else ui.caption(null); }
+  else if (e.key === 'Escape') { if (app.mode === 'scene') leaveScene(); else ui.caption(null); }
   else if (e.key === 'm' || e.key === 'M') setMuted(!muted);
 });
 ui.onPrev(() => { unlockAudio(); goPrev(); });
@@ -568,9 +528,6 @@ async function main() {
   schedule();
   await build();
   await platformReady;
-  await loadFollow();                       // 已关注过就不再拦
-  ui.gateAcct(ACCOUNT);
-  ui.gateCanOpen(!inContainer());           // 容器里开不了外链：一开始就把「去关注」收起来
 
   // 接着上次读到的地方；截图钩子与首次打开从封面开始
   const saved = SHOT ? null : await loadProgress();
