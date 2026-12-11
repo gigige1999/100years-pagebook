@@ -8,8 +8,8 @@ export const ACCOUNT = '风系魔法师鸽鸽';
 export const LINK = 'https://xhslink.com/o/775G6k416zd';   // AUDIT_ALLOW 关注链接：只当作字符串，容器内不联网、不加载
 const KEY = 'follow:v1';
 
-/** 总开关：改成 false 就整体关掉关注门禁（第二章不再拦）。 */
-const GATE_ENABLED = true;
+/** 门禁开关由构建注入：只有小红书小工具包会在 orient.js 里置 true，网页版与星匣版不设，等于关闭。 */
+export const gateEnabled = () => window.__SL_FOLLOW_GATE__ === true;
 
 let unlocked = false;
 
@@ -17,7 +17,7 @@ let unlocked = false;
 export const inContainer = () => !!(window.xhs && window.xhs.miniTool);
 
 export function isFollowed() {
-  return !GATE_ENABLED || unlocked;
+  return !gateEnabled() || unlocked;
 }
 
 /** 启动时读一次解锁标记。读失败按未解锁处理，但不覆盖已有数据。 */

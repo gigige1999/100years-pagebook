@@ -7,6 +7,9 @@
  *  - 提供 window.__slView.point，把屏幕坐标换算成页面内部（旋转前）坐标，供取纸件用。
  * 纯经典脚本、无外部依赖。
  */
+// 关注解锁只在打包版里开启（网页版 / 星匣版不加载这个脚本，等于关闭）
+window.__SL_FOLLOW_GATE__ = true;
+
 (function () {
   'use strict';
   var root = document.documentElement;

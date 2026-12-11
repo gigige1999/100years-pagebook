@@ -7,7 +7,7 @@ import { Book, DIM, LEAVES, LAST_SPREAD } from './book.js';
 import { buildSpread } from './spread.js';
 import { createUI } from './ui.js';
 import { initPlatform, loadProgress, saveProgress, log } from './platform.js';
-import { ACCOUNT, inContainer, isFollowed, loadFollow, markFollowed, openFollowLink } from './follow.js';
+import { ACCOUNT, gateEnabled, inContainer, isFollowed, loadFollow, markFollowed, openFollowLink } from './follow.js';
 import { makeGame } from './games.js';
 import { HINTS, SCORE, CAPTIONS, CHAPTERS } from './story.js';
 
@@ -243,8 +243,8 @@ async function ensurePages(...ks) {
 async function goNext() {
   if (!book || book.busy || paging || gateOpen) return;
   if (book.spread >= LAST_SPREAD) { await closeBook(); return; }
-  // 第二章（跨页 1）要先关注：翻到最后一页之前都拦在这里
-  if (book.spread === 0 && !isFollowed()) {
+  // 第二章（跨页 1）要先关注：只在小红书包里生效（window.__SL_FOLLOW_GATE__）
+  if (book.spread === 0 && gateEnabled() && !isFollowed()) {
     const ok = await askFollow();
     if (!ok) return;
   }
